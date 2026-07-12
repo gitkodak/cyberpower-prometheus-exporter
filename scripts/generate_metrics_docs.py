@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 
-"""Generate the Prometheus metric reference documentation."""
+"""Generate the Prometheus metric reference from metric definitions.
+
+The generated file uses the same metadata as runtime exposition, keeping the
+reference, HELP text, and metric types synchronized.
+"""
 
 from collections import defaultdict
 from pathlib import Path
@@ -55,6 +59,7 @@ def render_category(
 def generate_document() -> str:
     """Generate the complete Markdown metric reference."""
 
+    # Group complete definitions by their human-facing documentation category.
     categories: dict[str, list[MetricDefinition]] = defaultdict(list)
 
     for definition in METRIC_DEFINITIONS:
@@ -81,6 +86,7 @@ def generate_document() -> str:
         "",
     ]
 
+    # Stable sorting prevents unrelated ordering changes from creating noisy diffs.
     for category in sorted(categories):
         lines.extend(
             render_category(
@@ -98,6 +104,7 @@ def generate_document() -> str:
 def main() -> None:
     """Write the generated metric reference to disk."""
 
+    # Support fresh checkouts where the generated output directory is absent.
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(generate_document(), encoding="utf-8")
 

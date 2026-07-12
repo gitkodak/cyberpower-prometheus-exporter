@@ -1,3 +1,5 @@
+"""Tests for Net-SNMP parsing and Prometheus label escaping."""
+
 from cyberpower_prometheus_exporter.parsing import (
     escape_label_value,
     int_value,

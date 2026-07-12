@@ -1,11 +1,16 @@
-"""Definitions for Prometheus metrics exposed by the exporter."""
+"""Define the Prometheus metrics exposed by the exporter.
+
+This module is the single source of truth for metric names, HELP text, types,
+units, and documentation categories. Runtime exposition and the generated
+metric reference both consume these definitions.
+"""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class MetricDefinition:
-    """Metadata describing one Prometheus metric."""
+    """Describe one metric for exposition and generated documentation."""
 
     name: str
     help: str
@@ -14,6 +19,7 @@ class MetricDefinition:
     category: str = "General"
 
 
+# A tuple preserves the declared order and prevents accidental mutation.
 METRIC_DEFINITIONS = (
     MetricDefinition(
         name="cyberpower_scrape_success",
@@ -162,11 +168,16 @@ METRIC_DEFINITIONS = (
 )
 
 
+# Build the lookup once so metric rendering can validate names efficiently.
 METRICS_BY_NAME = {definition.name: definition for definition in METRIC_DEFINITIONS}
 
 
 def get_metric_definition(name: str) -> MetricDefinition:
-    """Return the definition for a metric name."""
+    """Return a metric definition or reject an undeclared metric name.
+
+    Requiring every emitted metric to be declared keeps HELP/TYPE output and
+    generated documentation from silently drifting out of sync.
+    """
 
     try:
         return METRICS_BY_NAME[name]

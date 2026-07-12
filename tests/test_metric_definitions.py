@@ -1,3 +1,5 @@
+"""Tests for the metric-definition source of truth."""
+
 from cyberpower_prometheus_exporter.metric_definitions import (
     METRIC_DEFINITIONS,
     METRICS_BY_NAME,

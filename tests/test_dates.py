@@ -1,3 +1,5 @@
+"""Tests for replacement-date parsing and calendar-month arithmetic."""
+
 from datetime import UTC, datetime
 
 import pytest

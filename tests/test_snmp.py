@@ -1,3 +1,5 @@
+"""Tests for the Net-SNMP subprocess boundary."""
+
 import subprocess
 
 from cyberpower_prometheus_exporter import snmp

@@ -1,3 +1,5 @@
+"""Tests for Prometheus metric construction without real SNMP calls."""
+
 from cyberpower_prometheus_exporter import metrics
 
 

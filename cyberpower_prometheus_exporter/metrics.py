@@ -1,4 +1,9 @@
-"""Build and render Prometheus metrics from CyberPower SNMP values."""
+"""Build Prometheus exposition text from CyberPower SNMP values.
+
+This module is the application core: it polls the SNMP transport, parses device
+values, computes derived battery information, and renders samples. It
+intentionally has no knowledge of HTTP request handling.
+"""
 
 from datetime import UTC, datetime
 
@@ -17,6 +22,8 @@ from cyberpower_prometheus_exporter.parsing import (
 )
 from cyberpower_prometheus_exporter.snmp import run_snmpget
 
+# Common labels identify the monitored UPS and the collection mechanism. They
+# are pre-rendered because the current exporter targets one UPS per process.
 LABELS = 'ups="PR3000RT2U",source="rmcard205_snmp"'
 
 
@@ -24,7 +31,11 @@ def append_metric_metadata(
     lines: list[str],
     name: str,
 ) -> None:
-    """Append Prometheus HELP and TYPE lines for a defined metric."""
+    """Append HELP and TYPE lines for a declared metric.
+
+    Looking up every name here ensures the runtime cannot emit a metric that is
+    missing from the generated documentation.
+    """
 
     definition = get_metric_definition(name)
 
@@ -38,7 +49,11 @@ def add_metric(
     value: object | None,
     labels: str = LABELS,
 ) -> None:
-    """Append one Prometheus metric and its metadata."""
+    """Append one metric sample and its HELP/TYPE metadata.
+
+    ``None`` represents an unavailable SNMP value and is omitted rather than
+    exposed as a misleading numeric zero.
+    """
 
     if value is None:
         return
@@ -48,11 +63,14 @@ def add_metric(
 
 
 def build_metrics() -> str:
-    """Poll the UPS and render all Prometheus metrics."""
+    """Poll the UPS and return a complete Prometheus text response."""
 
     _return_code, values, stderr, duration = run_snmpget()
     lines: list[str] = []
 
+    # A scrape is successful when at least one configured value was decoded.
+    # Partial device responses can still contain useful metrics even when the
+    # underlying command reports a nonzero return code.
     success = 1 if values else 0
 
     add_metric(
@@ -68,6 +86,8 @@ def build_metrics() -> str:
     )
 
     if not values:
+        # Prometheus label values must be escaped before stderr can be attached
+        # to the informational failure metric.
         escaped_error = escape_label_value(stderr)
         metric_name = "cyberpower_scrape_error_info"
 
@@ -76,6 +96,8 @@ def build_metrics() -> str:
 
         return "\n".join(lines) + "\n"
 
+    # Convert raw Net-SNMP strings into typed values once, then use these local
+    # values for both direct and derived metrics.
     battery_status = int_value(values.get("battery_status"))
     replace_indicator = int_value(values.get("replace_indicator"))
     recommended_age = int_value(values.get("recommended_age_months"))
@@ -115,6 +137,7 @@ def build_metrics() -> str:
     add_metric(
         lines,
         "cyberpower_battery_voltage_volts",
+        # CyberPower reports this OID in tenths of a volt.
         None if voltage_tenths is None else voltage_tenths / 10.0,
     )
 
@@ -149,6 +172,8 @@ def build_metrics() -> str:
     )
 
     if battery_life_raw is not None:
+        # The exporter currently interprets this raw value as hundredths of a
+        # percent, unlike charge_percent, which is already a whole percentage.
         add_metric(
             lines,
             "cyberpower_battery_life_percent",
@@ -168,6 +193,8 @@ def build_metrics() -> str:
         append_metric_metadata(lines, metric_name)
         lines.append(f'{metric_name}{{{LABELS},date="{safe_date}"}} 1')
 
+        # Preserve the original text as an info metric even when it cannot be
+        # parsed. Derived age metrics require a supported date format.
         replacement_datetime = parse_replacement_date(last_replace_date)
 
         if replacement_datetime:
@@ -175,6 +202,10 @@ def build_metrics() -> str:
 
             age_seconds = (now - replacement_datetime).total_seconds()
             age_days = age_seconds / 86400.0
+
+            # 30.4375 is 365.25 / 12: an average Gregorian month used for
+            # human-friendly age and ratio metrics. Exact due dates below still
+            # use calendar-month arithmetic.
             age_months = age_days / 30.4375
 
             add_metric(
@@ -204,6 +235,9 @@ def build_metrics() -> str:
                     f"{age_ratio:.3f}",
                 )
 
+                # Replacement recommendations are expressed in calendar
+                # months, so calculate the due date without approximating every
+                # month as the same number of seconds.
                 replacement_due_datetime = add_calendar_months(
                     replacement_datetime,
                     recommended_age,
@@ -216,6 +250,9 @@ def build_metrics() -> str:
 
                     days_until_due = seconds_until_due / 86400.0
                     days_overdue = max(0.0, -days_until_due)
+
+                    # This value is intentionally approximate for display and
+                    # alerting; the due timestamp above remains exact.
                     months_remaining = days_until_due / 30.4375
 
                     add_metric(
@@ -242,4 +279,6 @@ def build_metrics() -> str:
                         f"{months_remaining:.1f}",
                     )
 
+    # A final newline follows Prometheus text exposition conventions and makes
+    # command-line inspection easier to read.
     return "\n".join(lines) + "\n"
