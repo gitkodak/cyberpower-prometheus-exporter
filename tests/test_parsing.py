@@ -77,9 +77,7 @@ def test_escape_label_value_escapes_backslash() -> None:
 
 
 def test_escape_label_value_escapes_double_quote() -> None:
-    assert escape_label_value('UPS says "replace battery"') == (
-        r"UPS says \"replace battery\""
-    )
+    assert escape_label_value('UPS says "replace battery"') == (r"UPS says \"replace battery\"")
 
 
 def test_escape_label_value_escapes_newline() -> None:

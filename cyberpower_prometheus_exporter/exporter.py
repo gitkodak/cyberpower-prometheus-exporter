@@ -63,10 +63,7 @@ def main() -> None:
     )
 
     print(
-        (
-            "Serving CyberPower SNMP metrics on "
-            f":{CONFIG.port}/metrics for {CONFIG.ups_ip}"
-        ),
+        (f"Serving CyberPower SNMP metrics on :{CONFIG.port}/metrics for {CONFIG.ups_ip}"),
         flush=True,
     )
 

@@ -216,9 +216,7 @@ def test_run_snmpget_handles_process_timeout(
 
     assert return_code == snmp.COMMAND_TIMEOUT_RETURN_CODE
     assert values == {}
-    assert stderr == (
-        f"snmpget timed out after {snmp.SNMPGET_PROCESS_TIMEOUT_SECONDS} seconds"
-    )
+    assert stderr == (f"snmpget timed out after {snmp.SNMPGET_PROCESS_TIMEOUT_SECONDS} seconds")
     assert duration == 10.0
 
 
