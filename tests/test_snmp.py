@@ -3,12 +3,20 @@
 import subprocess
 
 from cyberpower_prometheus_exporter import snmp
+from cyberpower_prometheus_exporter.config import ExporterConfig
 
 
 def test_run_snmpget_executes_expected_command_and_parses_values(
     monkeypatch,
 ) -> None:
     captured_command: list[str] = []
+
+    config = ExporterConfig(
+        ups_ip="ups.example.test",
+        community="monitoring",
+        port=9120,
+    )
+    monkeypatch.setattr(snmp, "CONFIG", config)
 
     known_oid = next(iter(snmp.OIDS))
     known_key = snmp.OIDS[known_oid]
@@ -52,13 +60,13 @@ def test_run_snmpget_executes_expected_command_and_parses_values(
         "snmpget",
         "-v2c",
         "-c",
-        snmp.COMMUNITY,
+        config.community,
         "-t",
         "2",
         "-r",
         "1",
         "-On",
-        snmp.UPS_IP,
+        config.ups_ip,
         *snmp.OIDS.keys(),
     ]
 

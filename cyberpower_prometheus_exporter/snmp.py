@@ -5,15 +5,11 @@ Python SNMP library. This module contains that external-process boundary so the
 rest of the package only works with named raw values.
 """
 
-import os
 import re
 import subprocess
 import time
 
-# Connection settings are read once at process startup. The community string is
-# passed directly to snmpget and is never exposed as a Prometheus label.
-UPS_IP = os.environ.get("UPS_IP", "192.168.0.111")
-COMMUNITY = os.environ.get("COMMUNITY", "public")
+from cyberpower_prometheus_exporter.config import CONFIG
 
 # Numeric OIDs are mapped to stable internal names. Using numeric output avoids
 # depending on locally installed MIB files or their symbolic naming behavior.
@@ -46,7 +42,7 @@ def run_snmpget() -> tuple[int, dict[str, str], str, float]:
         "snmpget",
         "-v2c",
         "-c",
-        COMMUNITY,
+        CONFIG.community,
         "-t",
         "2",
         "-r",
@@ -54,7 +50,7 @@ def run_snmpget() -> tuple[int, dict[str, str], str, float]:
         # Force numeric OIDs so output can be matched against OIDS regardless
         # of which MIB files are installed on the host.
         "-On",
-        UPS_IP,
+        CONFIG.ups_ip,
     ] + list(OIDS.keys())
 
     start = time.time()

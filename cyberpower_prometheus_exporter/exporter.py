@@ -5,16 +5,11 @@ Metric collection and rendering live in
 :mod:`cyberpower_prometheus_exporter.metrics`.
 """
 
-import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
+from cyberpower_prometheus_exporter.config import CONFIG
 from cyberpower_prometheus_exporter.metrics import build_metrics
-from cyberpower_prometheus_exporter.snmp import UPS_IP
-
-# Configuration is read once when the process starts. Invalid values fail fast
-# during import rather than producing a partially configured HTTP server.
-PORT = int(os.environ.get("PORT", "9120"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,12 +58,15 @@ def main() -> None:
     # ThreadingHTTPServer allows one slow SNMP scrape to avoid blocking another
     # incoming HTTP connection.
     server = ThreadingHTTPServer(
-        ("0.0.0.0", PORT),
+        ("0.0.0.0", CONFIG.port),
         Handler,
     )
 
     print(
-        f"Serving CyberPower SNMP metrics on :{PORT}/metrics for {UPS_IP}",
+        (
+            "Serving CyberPower SNMP metrics on "
+            f":{CONFIG.port}/metrics for {CONFIG.ups_ip}"
+        ),
         flush=True,
     )
 
