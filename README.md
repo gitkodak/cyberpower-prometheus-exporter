@@ -2,95 +2,168 @@
 
 A lightweight Prometheus exporter for CyberPower UPS devices using SNMP.
 
-The exporter currently targets the CyberPower PR3000RT2U equipped with an RMCard205 network management card.
+This exporter was originally written for a CyberPower PR3000RT2U with an
+RMCard205 network management card, but it should work with other
+CyberPower UPSes exposing the same MIB.
+
+Unlike generic SNMP exporters, this exporter performs domain-specific
+calculations such as battery age, replacement schedules, and overdue
+replacement metrics.
+
+---
 
 ## Features
 
-- Battery charge
-- Battery voltage
-- Battery temperature
-- Estimated runtime
-- UPS battery status
-- Battery replacement indicator
-- Battery replacement date
-- Battery age calculations
-- Recommended replacement date calculations
+- Native Prometheus metrics
+- Battery replacement calculations
+- Battery age metrics
+- Replacement due date
+- Days until (or past) replacement
 - Exporter health metrics
+- Zero Python runtime dependencies
 
-## Requirements
+---
 
-This exporter shells out to the Net-SNMP utilities.
+## Why another exporter?
 
-On Debian/Ubuntu:
+The Prometheus `snmp_exporter` is excellent, but it intentionally acts as
+a generic SNMP translator.
+
+This exporter adds UPS-specific knowledge that cannot be obtained by
+mapping OIDs alone.
+
+Examples include:
+
+- Battery age
+- Recommended replacement date
+- Days overdue
+- Calendar-aware month calculations
+
+---
+
+## Example metrics
+
+```text
+cyberpower_battery_charge_percent 100
+
+cyberpower_battery_age_months 49.5
+
+cyberpower_battery_days_overdue 228
+
+cyberpower_battery_needs_replacing 1
+```
+
+---
+
+## Installation
+
+### Requirements
+
+- Python 3.11+
+- Net-SNMP (`snmpget`)
+
+Ubuntu:
 
 ```bash
 sudo apt install snmp
 ```
 
+Clone:
+
+```bash
+git clone ...
+```
+
+Install:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+---
+
 ## Configuration
 
-The exporter reads the following environment variables:
-
 | Variable | Default | Description |
-|----------|---------|-------------|
-| `UPS_IP` | `192.168.0.111` | UPS IP address |
-| `COMMUNITY` | `public` | SNMP v2 community string |
-| `PORT` | `9120` | HTTP listen port |
+|-----------|---------|-------------|
+| UPS_IP | 192.168.0.111 | UPS IP |
+| COMMUNITY | public | SNMP v2 community |
+| PORT | 9120 | HTTP port |
 
-## Running from source
+---
+
+## Running
 
 ```bash
 python -m cyberpower_prometheus_exporter
 ```
 
-or
-
-```bash
-cyberpower-prometheus-exporter
-```
-
-The metrics endpoint will be available at:
+Metrics become available at
 
 ```
 http://localhost:9120/metrics
 ```
 
+---
+
+## Prometheus configuration
+
+```yaml
+scrape_configs:
+  - job_name: cyberpower
+
+    static_configs:
+      - targets:
+          - ups.example.com:9120
+```
+
+---
+
+## Exported metrics
+
+| Metric | Description |
+|---------|-------------|
+| cyberpower_battery_charge_percent | Battery charge |
+| cyberpower_battery_runtime_seconds | Estimated runtime |
+| cyberpower_battery_age_months | Battery age |
+| cyberpower_battery_days_overdue | Days overdue |
+| ... | ... |
+
+---
+
 ## Development
 
-Create a virtual environment:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the project in editable mode:
-
-```bash
-pip install -e ".[dev]"
-```
-
-Run the exporter:
-
-```bash
-UPS_IP=192.168.0.111 \
-COMMUNITY=public \
-PORT=9120 \
-python -m cyberpower_prometheus_exporter
-```
-
-Run linting:
+Lint:
 
 ```bash
 ruff check .
-ruff format --check .
 ```
 
-Run tests:
+Format:
+
+```bash
+ruff format .
+```
+
+Test:
 
 ```bash
 pytest
 ```
+
+---
+
+## Roadmap
+
+- Docker image
+- Grafana dashboard
+- Additional CyberPower models
+- More battery health metrics
+- GitLab CI
+
+---
 
 ## License
 
