@@ -2,6 +2,8 @@
 
 import subprocess
 
+import pytest
+
 from cyberpower_prometheus_exporter import snmp
 from cyberpower_prometheus_exporter.config import ExporterConfig
 
@@ -40,7 +42,7 @@ def test_run_snmpget_executes_expected_command_and_parses_values(
 
         assert text is True
         assert capture_output is True
-        assert timeout == 10
+        assert timeout == snmp.SNMPGET_PROCESS_TIMEOUT_SECONDS
 
         return subprocess.CompletedProcess(
             args=command,
@@ -106,6 +108,143 @@ def test_run_snmpget_returns_command_error_information(
     assert values == {}
     assert stderr == "Timeout: No Response from UPS"
     assert duration == 2.5
+
+
+def test_run_snmpget_describes_nonzero_exit_without_stderr(
+    monkeypatch,
+) -> None:
+    def fake_run(
+        command: list[str],
+        *,
+        text: bool,
+        capture_output: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=command,
+            returncode=2,
+            stdout="",
+            stderr="",
+        )
+
+    timestamps = iter([10.0, 10.25])
+
+    monkeypatch.setattr(snmp.subprocess, "run", fake_run)
+    monkeypatch.setattr(snmp.time, "time", lambda: next(timestamps))
+
+    return_code, values, stderr, duration = snmp.run_snmpget()
+
+    assert return_code == 2
+    assert values == {}
+    assert stderr == "snmpget exited with status 2"
+    assert duration == 0.25
+
+
+def test_run_snmpget_describes_empty_unrecognized_output(
+    monkeypatch,
+) -> None:
+    def fake_run(
+        command: list[str],
+        *,
+        text: bool,
+        capture_output: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=command,
+            returncode=0,
+            stdout="unexpected output",
+            stderr="",
+        )
+
+    timestamps = iter([10.0, 10.125])
+
+    monkeypatch.setattr(snmp.subprocess, "run", fake_run)
+    monkeypatch.setattr(snmp.time, "time", lambda: next(timestamps))
+
+    return_code, values, stderr, duration = snmp.run_snmpget()
+
+    assert return_code == 0
+    assert values == {}
+    assert stderr == "snmpget returned no recognized values"
+    assert duration == 0.125
+
+
+def test_run_snmpget_handles_missing_command(
+    monkeypatch,
+) -> None:
+    def fake_run(
+        command: list[str],
+        *,
+        text: bool,
+        capture_output: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError
+
+    timestamps = iter([20.0, 20.01])
+
+    monkeypatch.setattr(snmp.subprocess, "run", fake_run)
+    monkeypatch.setattr(snmp.time, "time", lambda: next(timestamps))
+
+    return_code, values, stderr, duration = snmp.run_snmpget()
+
+    assert return_code == snmp.COMMAND_NOT_FOUND_RETURN_CODE
+    assert values == {}
+    assert stderr == "snmpget command not found"
+    assert duration == pytest.approx(0.01)
+
+
+def test_run_snmpget_handles_process_timeout(
+    monkeypatch,
+) -> None:
+    def fake_run(
+        command: list[str],
+        *,
+        text: bool,
+        capture_output: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    timestamps = iter([30.0, 40.0])
+
+    monkeypatch.setattr(snmp.subprocess, "run", fake_run)
+    monkeypatch.setattr(snmp.time, "time", lambda: next(timestamps))
+
+    return_code, values, stderr, duration = snmp.run_snmpget()
+
+    assert return_code == snmp.COMMAND_TIMEOUT_RETURN_CODE
+    assert values == {}
+    assert stderr == (
+        f"snmpget timed out after {snmp.SNMPGET_PROCESS_TIMEOUT_SECONDS} seconds"
+    )
+    assert duration == 10.0
+
+
+def test_run_snmpget_handles_operating_system_error(
+    monkeypatch,
+) -> None:
+    def fake_run(
+        command: list[str],
+        *,
+        text: bool,
+        capture_output: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[str]:
+        raise PermissionError("permission denied")
+
+    timestamps = iter([50.0, 50.5])
+
+    monkeypatch.setattr(snmp.subprocess, "run", fake_run)
+    monkeypatch.setattr(snmp.time, "time", lambda: next(timestamps))
+
+    return_code, values, stderr, duration = snmp.run_snmpget()
+
+    assert return_code == snmp.COMMAND_EXECUTION_ERROR_RETURN_CODE
+    assert values == {}
+    assert stderr == "Unable to execute snmpget: permission denied"
+    assert duration == 0.5
 
 
 def test_oid_names_are_unique() -> None:

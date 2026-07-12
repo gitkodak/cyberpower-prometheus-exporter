@@ -11,6 +11,11 @@ import time
 
 from cyberpower_prometheus_exporter.config import CONFIG
 
+SNMPGET_PROCESS_TIMEOUT_SECONDS = 10
+COMMAND_NOT_FOUND_RETURN_CODE = 127
+COMMAND_TIMEOUT_RETURN_CODE = 124
+COMMAND_EXECUTION_ERROR_RETURN_CODE = 1
+
 # Numeric OIDs are mapped to stable internal names. Using numeric output avoids
 # depending on locally installed MIB files or their symbolic naming behavior.
 OIDS = {
@@ -33,9 +38,13 @@ OIDS = {
 def run_snmpget() -> tuple[int, dict[str, str], str, float]:
     """Retrieve all configured OIDs in one ``snmpget`` invocation.
 
+    Process-level failures are returned as normal scrape failures instead of
+    escaping as exceptions. This keeps the HTTP endpoint available so
+    Prometheus can observe and alert on the exporter failure.
+
     Returns:
         A tuple containing the process return code, values keyed by their
-        internal names, stripped stderr text, and elapsed time in seconds.
+        internal names, stripped error text, and elapsed time in seconds.
     """
 
     cmd = [
@@ -55,15 +64,39 @@ def run_snmpget() -> tuple[int, dict[str, str], str, float]:
 
     start = time.time()
 
-    process = subprocess.run(
-        cmd,
-        text=True,
-        capture_output=True,
-        timeout=10,
-    )
+    try:
+        process = subprocess.run(
+            cmd,
+            text=True,
+            capture_output=True,
+            timeout=SNMPGET_PROCESS_TIMEOUT_SECONDS,
+        )
+    except FileNotFoundError:
+        duration = time.time() - start
+        return (
+            COMMAND_NOT_FOUND_RETURN_CODE,
+            {},
+            "snmpget command not found",
+            duration,
+        )
+    except subprocess.TimeoutExpired:
+        duration = time.time() - start
+        return (
+            COMMAND_TIMEOUT_RETURN_CODE,
+            {},
+            f"snmpget timed out after {SNMPGET_PROCESS_TIMEOUT_SECONDS} seconds",
+            duration,
+        )
+    except OSError as error:
+        duration = time.time() - start
+        return (
+            COMMAND_EXECUTION_ERROR_RETURN_CODE,
+            {},
+            f"Unable to execute snmpget: {error}",
+            duration,
+        )
 
     duration = time.time() - start
-
     values: dict[str, str] = {}
 
     for line in process.stdout.splitlines():
@@ -87,4 +120,11 @@ def run_snmpget() -> tuple[int, dict[str, str], str, float]:
         if key:
             values[key] = raw
 
-    return process.returncode, values, process.stderr.strip(), duration
+    error_text = process.stderr.strip()
+
+    if process.returncode != 0 and not error_text:
+        error_text = f"snmpget exited with status {process.returncode}"
+    elif not values and not error_text:
+        error_text = "snmpget returned no recognized values"
+
+    return process.returncode, values, error_text, duration
