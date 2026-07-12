@@ -412,8 +412,12 @@ def main() -> None:
         flush=True,
     )
 
-    server.serve_forever()
-
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down CyberPower Prometheus exporter.", flush=True)
+    finally:
+        server.server_close()
 
 if __name__ == "__main__":
     main()
