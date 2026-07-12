@@ -168,3 +168,11 @@ pytest
 ## License
 
 MIT
+
+---
+
+## Example of what you can do with Grafana with this data
+
+![Image of Grafana dashboard with UPS related panels](docs/assets/cyberpower-grafana.png)
+
+---
