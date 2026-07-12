@@ -5,10 +5,9 @@ import os
 import re
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-
 
 UPS_IP = os.environ.get("UPS_IP", "192.168.0.111")
 COMMUNITY = os.environ.get("COMMUNITY", "public")
@@ -46,12 +45,10 @@ def run_snmpget():
     ] + list(OIDS.keys())
 
     start = time.time()
-
     p = subprocess.run(
         cmd,
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         timeout=10,
     )
 
@@ -135,7 +132,7 @@ def parse_replacement_date(date_text):
             return datetime.strptime(
                 date_text,
                 fmt,
-            ).replace(tzinfo=timezone.utc)
+            ).replace(tzinfo=UTC)
         except ValueError:
             pass
 
@@ -171,12 +168,7 @@ def add_calendar_months(dt, months):
 
 
 def escape_label_value(value):
-    return (
-        str(value)
-        .replace("\\", "\\\\")
-        .replace("\n", "\\n")
-        .replace('"', '\\"')
-    )
+    return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
 
 
 def add_metric(
@@ -218,17 +210,9 @@ def build_metrics():
     if not values:
         escaped = escape_label_value(stderr)
 
-        lines.append(
-            "# HELP cyberpower_scrape_error_info "
-            "CyberPower SNMP scrape error."
-        )
-        lines.append(
-            "# TYPE cyberpower_scrape_error_info gauge"
-        )
-        lines.append(
-            f'cyberpower_scrape_error_info'
-            f'{{{LABELS},error="{escaped}"}} 1'
-        )
+        lines.append("# HELP cyberpower_scrape_error_info CyberPower SNMP scrape error.")
+        lines.append("# TYPE cyberpower_scrape_error_info gauge")
+        lines.append(f'cyberpower_scrape_error_info{{{LABELS},error="{escaped}"}} 1')
 
         return "\n".join(lines) + "\n"
 
@@ -239,9 +223,7 @@ def build_metrics():
     voltage_tenths = int_value(values.get("voltage_tenths"))
     temp_c = int_value(values.get("temperature_celsius"))
     runtime_seconds = timeticks_seconds(values.get("runtime"))
-    time_on_battery_seconds = timeticks_seconds(
-        values.get("time_on_battery")
-    )
+    time_on_battery_seconds = timeticks_seconds(values.get("time_on_battery"))
     nominal_voltage = int_value(values.get("nominal_voltage"))
     battery_life_raw = int_value(values.get("battery_life_raw"))
     last_replace_date = string_value(values.get("last_replace_date"))
@@ -249,8 +231,7 @@ def build_metrics():
     add_metric(
         lines,
         "cyberpower_battery_status",
-        "CyberPower battery status: "
-        "1 unknown, 2 normal, 3 low, 4 not present.",
+        "CyberPower battery status: 1 unknown, 2 normal, 3 low, 4 not present.",
         battery_status,
     )
 
@@ -299,8 +280,7 @@ def build_metrics():
     add_metric(
         lines,
         "cyberpower_battery_replace_indicator",
-        "CyberPower replace-battery indicator: "
-        "1 OK, 2 replace battery.",
+        "CyberPower replace-battery indicator: 1 OK, 2 replace battery.",
         replace_indicator,
     )
 
@@ -340,18 +320,13 @@ def build_metrics():
             "# HELP cyberpower_battery_last_replace_date_info "
             "Battery replacement date reported by the UPS card."
         )
-        lines.append(
-            "# TYPE cyberpower_battery_last_replace_date_info gauge"
-        )
-        lines.append(
-            f'cyberpower_battery_last_replace_date_info'
-            f'{{{LABELS},date="{safe_date}"}} 1'
-        )
+        lines.append("# TYPE cyberpower_battery_last_replace_date_info gauge")
+        lines.append(f'cyberpower_battery_last_replace_date_info{{{LABELS},date="{safe_date}"}} 1')
 
         replacement_dt = parse_replacement_date(last_replace_date)
 
         if replacement_dt:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
 
             age_seconds = (now - replacement_dt).total_seconds()
             age_days = age_seconds / 86400.0
@@ -360,16 +335,14 @@ def build_metrics():
             add_metric(
                 lines,
                 "cyberpower_battery_last_replace_timestamp_seconds",
-                "Battery replacement date as a Unix timestamp "
-                "in seconds.",
+                "Battery replacement date as a Unix timestamp in seconds.",
                 replacement_dt.timestamp(),
             )
 
             add_metric(
                 lines,
                 "cyberpower_battery_age_days",
-                "Computed battery age in days from the reported "
-                "replacement date.",
+                "Computed battery age in days from the reported replacement date.",
                 f"{age_days:.1f}",
             )
 
@@ -397,9 +370,7 @@ def build_metrics():
                     recommended_age,
                 )
 
-                seconds_until_due = (
-                    replacement_due_dt - now
-                ).total_seconds()
+                seconds_until_due = (replacement_due_dt - now).total_seconds()
 
                 days_until_due = seconds_until_due / 86400.0
                 days_overdue = max(0.0, -days_until_due)
@@ -408,24 +379,21 @@ def build_metrics():
                 add_metric(
                     lines,
                     "cyberpower_battery_replacement_due_timestamp_seconds",
-                    "Recommended battery replacement due date as a "
-                    "Unix timestamp in seconds.",
+                    "Recommended battery replacement due date as a Unix timestamp in seconds.",
                     replacement_due_dt.timestamp(),
                 )
 
                 add_metric(
                     lines,
                     "cyberpower_battery_days_until_replacement_due",
-                    "Signed days until recommended battery replacement; "
-                    "negative means overdue.",
+                    "Signed days until recommended battery replacement; negative means overdue.",
                     f"{days_until_due:.1f}",
                 )
 
                 add_metric(
                     lines,
                     "cyberpower_battery_days_overdue",
-                    "Days past the recommended battery replacement date; "
-                    "zero when not overdue.",
+                    "Days past the recommended battery replacement date; zero when not overdue.",
                     f"{days_overdue:.1f}",
                 )
 
@@ -464,16 +432,16 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
-if __name__ == "__main__":
-    server = ThreadingHTTPServer(
-        ("0.0.0.0", PORT),
-        Handler,
-    )
+def main() -> None:
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
 
     print(
-        f"Serving CyberPower SNMP metrics on "
-        f":{PORT}/metrics for {UPS_IP}",
+        f"Serving CyberPower SNMP metrics on :{PORT}/metrics for {UPS_IP}",
         flush=True,
     )
 
     server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
