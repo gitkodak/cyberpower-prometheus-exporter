@@ -7,6 +7,7 @@ intentionally has no knowledge of HTTP request handling.
 
 from datetime import UTC, datetime
 
+from cyberpower_prometheus_exporter.config import CONFIG
 from cyberpower_prometheus_exporter.dates import (
     add_calendar_months,
     parse_replacement_date,
@@ -22,9 +23,18 @@ from cyberpower_prometheus_exporter.parsing import (
 )
 from cyberpower_prometheus_exporter.snmp import run_snmpget
 
-# Common labels identify the monitored UPS and the collection mechanism. They
-# are pre-rendered because the current exporter targets one UPS per process.
-LABELS = 'ups="PR3000RT2U",source="rmcard205_snmp"'
+
+def build_metric_labels() -> str:
+    """Render the configured instance labels for Prometheus samples.
+
+    Configuration values are escaped here rather than when they are loaded so
+    ``ExporterConfig`` remains independent of Prometheus text formatting.
+    """
+
+    ups_name = escape_label_value(CONFIG.ups_name)
+    source_label = escape_label_value(CONFIG.source_label)
+
+    return f'ups="{ups_name}",source="{source_label}"'
 
 
 def append_metric_metadata(
@@ -47,7 +57,7 @@ def add_metric(
     lines: list[str],
     name: str,
     value: object | None,
-    labels: str = LABELS,
+    labels: str | None = None,
 ) -> None:
     """Append one metric sample and its HELP/TYPE metadata.
 
@@ -58,6 +68,9 @@ def add_metric(
     if value is None:
         return
 
+    if labels is None:
+        labels = build_metric_labels()
+
     append_metric_metadata(lines, name)
     lines.append(f"{name}{{{labels}}} {value}")
 
@@ -67,6 +80,7 @@ def build_metrics() -> str:
 
     _return_code, values, stderr, duration = run_snmpget()
     lines: list[str] = []
+    labels = build_metric_labels()
 
     # A scrape is successful when at least one configured value was decoded.
     # Partial device responses can still contain useful metrics even when the
@@ -92,7 +106,7 @@ def build_metrics() -> str:
         metric_name = "cyberpower_scrape_error_info"
 
         append_metric_metadata(lines, metric_name)
-        lines.append(f'{metric_name}{{{LABELS},error="{escaped_error}"}} 1')
+        lines.append(f'{metric_name}{{{labels},error="{escaped_error}"}} 1')
 
         return "\n".join(lines) + "\n"
 
@@ -191,7 +205,7 @@ def build_metrics() -> str:
         metric_name = "cyberpower_battery_last_replace_date_info"
 
         append_metric_metadata(lines, metric_name)
-        lines.append(f'{metric_name}{{{LABELS},date="{safe_date}"}} 1')
+        lines.append(f'{metric_name}{{{labels},date="{safe_date}"}} 1')
 
         # Preserve the original text as an info metric even when it cannot be
         # parsed. Derived age metrics require a supported date format.

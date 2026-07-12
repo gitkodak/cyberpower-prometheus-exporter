@@ -1,6 +1,41 @@
 """Tests for Prometheus metric construction without real SNMP calls."""
 
 from cyberpower_prometheus_exporter import metrics
+from cyberpower_prometheus_exporter.config import ExporterConfig
+
+
+def test_build_metric_labels_uses_configured_values(
+    monkeypatch,
+) -> None:
+    config = ExporterConfig(
+        ups_ip="ups.example.test",
+        community="monitoring",
+        port=9120,
+        ups_name="server-room-ups",
+        source_label="rmcard305_snmp",
+    )
+    monkeypatch.setattr(metrics, "CONFIG", config)
+
+    assert metrics.build_metric_labels() == (
+        'ups="server-room-ups",source="rmcard305_snmp"'
+    )
+
+
+def test_build_metric_labels_escapes_prometheus_values(
+    monkeypatch,
+) -> None:
+    config = ExporterConfig(
+        ups_ip="ups.example.test",
+        community="monitoring",
+        port=9120,
+        ups_name='rack "A"\nUPS',
+        source_label=r"card\primary",
+    )
+    monkeypatch.setattr(metrics, "CONFIG", config)
+
+    assert metrics.build_metric_labels() == (
+        r'ups="rack \"A\"\nUPS",source="card\\primary"'
+    )
 
 
 def test_add_metric_appends_metadata_and_value() -> None:
@@ -88,6 +123,39 @@ def test_build_metrics_reports_failed_scrape(
     ) in output
 
     assert output.endswith("\n")
+
+
+def test_build_metrics_uses_configured_labels(
+    monkeypatch,
+) -> None:
+    config = ExporterConfig(
+        ups_ip="ups.example.test",
+        community="monitoring",
+        port=9120,
+        ups_name="server-room-ups",
+        source_label="rmcard305_snmp",
+    )
+
+    def fake_run_snmpget() -> tuple[int, dict[str, str], str, float]:
+        return (
+            0,
+            {
+                "battery_status": "INTEGER: 2",
+                "last_replace_date": "NULL",
+            },
+            "",
+            0.125,
+        )
+
+    monkeypatch.setattr(metrics, "CONFIG", config)
+    monkeypatch.setattr(metrics, "run_snmpget", fake_run_snmpget)
+
+    output = metrics.build_metrics()
+
+    assert (
+        'cyberpower_battery_status'
+        '{ups="server-room-ups",source="rmcard305_snmp"} 2'
+    ) in output
 
 
 def test_build_metrics_renders_returned_values(
