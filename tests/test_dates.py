@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cyberpower_prometheus_exporter.exporter import (
+from cyberpower_prometheus_exporter.dates import (
     add_calendar_months,
     parse_replacement_date,
 )
