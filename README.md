@@ -1,6 +1,8 @@
 # CyberPower Prometheus Exporter
 
-A lightweight Prometheus exporter for CyberPower UPS devices using SNMP.
+
+A Prometheus exporter for CyberPower UPS devices that exposes
+battery-health metrics unavailable from generic SNMP exporters.
 
 This exporter was originally written for a CyberPower PR3000RT2U with an
 RMCard205 network management card, but it should work with other
@@ -9,6 +11,12 @@ CyberPower UPSes exposing the same MIB.
 Unlike generic SNMP exporters, this exporter performs domain-specific
 calculations such as battery age, replacement schedules, and overdue
 replacement metrics.
+
+---
+
+## Example Grafana Dashboard
+
+![Image of Grafana dashboard with UPS related panels](docs/assets/cyberpower-grafana.png)
 
 ---
 
@@ -92,6 +100,9 @@ pip install -e ".[dev]"
 | COMMUNITY | public | SNMP v2 community |
 | PORT | 9120 | HTTP port |
 
+These values are supplied through environment variables whic makes it easy to
+add them to docker compose, k8s, systemd, etc.
+
 ---
 
 ## Running
@@ -114,22 +125,26 @@ http://localhost:9120/metrics
 scrape_configs:
   - job_name: cyberpower
 
+    scrape_interval: 30s
+
     static_configs:
       - targets:
-          - ups.example.com:9120
+          - ups-exporter:9120
 ```
 
 ---
 
 ## Exported metrics
 
-| Metric | Description |
-|---------|-------------|
-| cyberpower_battery_charge_percent | Battery charge |
-| cyberpower_battery_runtime_seconds | Estimated runtime |
-| cyberpower_battery_age_months | Battery age |
-| cyberpower_battery_days_overdue | Days overdue |
-| ... | ... |
+See [the generated metric reference](docs/metrics.md) for the complete
+list of metrics, units, types, and descriptions.
+
+The metric reference is generated from the same definitions used by the
+exporter:
+
+```bash
+make docs
+```
 
 ---
 
@@ -159,9 +174,12 @@ pytest
 
 - Docker image
 - Grafana dashboard
-- Additional CyberPower models
-- More battery health metrics
+- Additional CyberPower models (this will require help from people who have those models.)
 - GitLab CI
+- Support SNMPv3
+- Configurable labels
+- More battery health metrics
+- Automated metric documentation generation
 
 ---
 
@@ -171,8 +189,3 @@ MIT
 
 ---
 
-## Example of what you can do with Grafana with this data
-
-![Image of Grafana dashboard with UPS related panels](docs/assets/cyberpower-grafana.png)
-
----
