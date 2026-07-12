@@ -1,4 +1,6 @@
-.PHONY: all format lint test docs check clean
+.PHONY: all format lint test docs check clean docker-build compose-config compose-up compose-down compose-logs
+
+IMAGE ?= cyberpower-prometheus-exporter:local
 
 all: format lint test docs
 
@@ -20,6 +22,21 @@ check:
 	pytest
 	python scripts/generate_metrics_docs.py
 	git diff --exit-code -- docs/metrics.md
+
+docker-build:
+	docker build --tag $(IMAGE) .
+
+compose-config:
+	docker compose config
+
+compose-up:
+	docker compose up --build --detach
+
+compose-down:
+	docker compose down
+
+compose-logs:
+	docker compose logs --follow cyberpower-prometheus-exporter
 
 clean:
 	rm -rf \

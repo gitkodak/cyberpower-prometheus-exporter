@@ -1,0 +1,23 @@
+services:
+  cyberpower-prometheus-exporter:
+    image: cyberpower-prometheus-exporter:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      UPS_IP: "${UPS_IP:-192.168.0.111}"
+      COMMUNITY: "${COMMUNITY:-public}"
+      PORT: "${PORT:-9120}"
+      UPS_NAME: "${UPS_NAME:-PR3000RT2U}"
+      SOURCE_LABEL: "${SOURCE_LABEL:-rmcard205_snmp}"
+    ports:
+      - "${PUBLISHED_PORT:-9120}:${PORT:-9120}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 10s
