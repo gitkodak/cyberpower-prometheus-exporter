@@ -1,4 +1,4 @@
-from cyberpower_prometheus_exporter.exporter import (
+from cyberpower_prometheus_exporter.parsing import (
     escape_label_value,
     int_value,
     string_value,
@@ -75,7 +75,9 @@ def test_escape_label_value_escapes_backslash() -> None:
 
 
 def test_escape_label_value_escapes_double_quote() -> None:
-    assert escape_label_value('UPS says "replace battery"') == (r"UPS says \"replace battery\"")
+    assert escape_label_value('UPS says "replace battery"') == (
+        r"UPS says \"replace battery\""
+    )
 
 
 def test_escape_label_value_escapes_newline() -> None:
