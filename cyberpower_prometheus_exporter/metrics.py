@@ -1,0 +1,245 @@
+"""Build and render Prometheus metrics from CyberPower SNMP values."""
+
+from datetime import UTC, datetime
+
+from cyberpower_prometheus_exporter.dates import (
+    add_calendar_months,
+    parse_replacement_date,
+)
+from cyberpower_prometheus_exporter.metric_definitions import (
+    get_metric_definition,
+)
+from cyberpower_prometheus_exporter.parsing import (
+    escape_label_value,
+    int_value,
+    string_value,
+    timeticks_seconds,
+)
+from cyberpower_prometheus_exporter.snmp import run_snmpget
+
+LABELS = 'ups="PR3000RT2U",source="rmcard205_snmp"'
+
+
+def append_metric_metadata(
+    lines: list[str],
+    name: str,
+) -> None:
+    """Append Prometheus HELP and TYPE lines for a defined metric."""
+
+    definition = get_metric_definition(name)
+
+    lines.append(f"# HELP {name} {definition.help}")
+    lines.append(f"# TYPE {name} {definition.metric_type}")
+
+
+def add_metric(
+    lines: list[str],
+    name: str,
+    value: object | None,
+    labels: str = LABELS,
+) -> None:
+    """Append one Prometheus metric and its metadata."""
+
+    if value is None:
+        return
+
+    append_metric_metadata(lines, name)
+    lines.append(f"{name}{{{labels}}} {value}")
+
+
+def build_metrics() -> str:
+    """Poll the UPS and render all Prometheus metrics."""
+
+    _return_code, values, stderr, duration = run_snmpget()
+    lines: list[str] = []
+
+    success = 1 if values else 0
+
+    add_metric(
+        lines,
+        "cyberpower_scrape_success",
+        success,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_scrape_duration_seconds",
+        f"{duration:.3f}",
+    )
+
+    if not values:
+        escaped_error = escape_label_value(stderr)
+        metric_name = "cyberpower_scrape_error_info"
+
+        append_metric_metadata(lines, metric_name)
+        lines.append(f'{metric_name}{{{LABELS},error="{escaped_error}"}} 1')
+
+        return "\n".join(lines) + "\n"
+
+    battery_status = int_value(values.get("battery_status"))
+    replace_indicator = int_value(values.get("replace_indicator"))
+    recommended_age = int_value(values.get("recommended_age_months"))
+    charge = int_value(values.get("charge_percent"))
+    voltage_tenths = int_value(values.get("voltage_tenths"))
+    temperature_celsius = int_value(values.get("temperature_celsius"))
+    runtime_seconds = timeticks_seconds(values.get("runtime"))
+    time_on_battery_seconds = timeticks_seconds(values.get("time_on_battery"))
+    nominal_voltage = int_value(values.get("nominal_voltage"))
+    battery_life_raw = int_value(values.get("battery_life_raw"))
+    last_replace_date = string_value(values.get("last_replace_date"))
+
+    add_metric(
+        lines,
+        "cyberpower_battery_status",
+        battery_status,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_time_on_battery_seconds",
+        time_on_battery_seconds,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_recommended_age_months",
+        recommended_age,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_charge_percent",
+        charge,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_voltage_volts",
+        None if voltage_tenths is None else voltage_tenths / 10.0,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_temperature_celsius",
+        temperature_celsius,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_runtime_seconds",
+        runtime_seconds,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_replace_indicator",
+        replace_indicator,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_needs_replacing",
+        None if replace_indicator is None else int(replace_indicator == 2),
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_nominal_voltage_volts",
+        nominal_voltage,
+    )
+
+    if battery_life_raw is not None:
+        add_metric(
+            lines,
+            "cyberpower_battery_life_percent",
+            battery_life_raw / 100.0,
+        )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_last_replace_date_present",
+        int(bool(last_replace_date)),
+    )
+
+    if last_replace_date:
+        safe_date = escape_label_value(last_replace_date)
+        metric_name = "cyberpower_battery_last_replace_date_info"
+
+        append_metric_metadata(lines, metric_name)
+        lines.append(f'{metric_name}{{{LABELS},date="{safe_date}"}} 1')
+
+        replacement_datetime = parse_replacement_date(last_replace_date)
+
+        if replacement_datetime:
+            now = datetime.now(UTC)
+
+            age_seconds = (now - replacement_datetime).total_seconds()
+            age_days = age_seconds / 86400.0
+            age_months = age_days / 30.4375
+
+            add_metric(
+                lines,
+                "cyberpower_battery_last_replace_timestamp_seconds",
+                replacement_datetime.timestamp(),
+            )
+
+            add_metric(
+                lines,
+                "cyberpower_battery_age_days",
+                f"{age_days:.1f}",
+            )
+
+            add_metric(
+                lines,
+                "cyberpower_battery_age_months",
+                f"{age_months:.1f}",
+            )
+
+            if recommended_age is not None and recommended_age > 0:
+                age_ratio = age_months / recommended_age
+
+                add_metric(
+                    lines,
+                    "cyberpower_battery_age_ratio",
+                    f"{age_ratio:.3f}",
+                )
+
+                replacement_due_datetime = add_calendar_months(
+                    replacement_datetime,
+                    recommended_age,
+                )
+
+                if replacement_due_datetime is not None:
+                    seconds_until_due = (
+                        replacement_due_datetime - now
+                    ).total_seconds()
+
+                    days_until_due = seconds_until_due / 86400.0
+                    days_overdue = max(0.0, -days_until_due)
+                    months_remaining = days_until_due / 30.4375
+
+                    add_metric(
+                        lines,
+                        "cyberpower_battery_replacement_due_timestamp_seconds",
+                        replacement_due_datetime.timestamp(),
+                    )
+
+                    add_metric(
+                        lines,
+                        "cyberpower_battery_days_until_replacement_due",
+                        f"{days_until_due:.1f}",
+                    )
+
+                    add_metric(
+                        lines,
+                        "cyberpower_battery_days_overdue",
+                        f"{days_overdue:.1f}",
+                    )
+
+                    add_metric(
+                        lines,
+                        "cyberpower_battery_months_remaining",
+                        f"{months_remaining:.1f}",
+                    )
+
+    return "\n".join(lines) + "\n"
