@@ -16,9 +16,7 @@ def test_build_metric_labels_uses_configured_values(
     )
     monkeypatch.setattr(metrics, "CONFIG", config)
 
-    assert metrics.build_metric_labels() == (
-        'ups="server-room-ups",source="rmcard305_snmp"'
-    )
+    assert metrics.build_metric_labels() == ('ups="server-room-ups",source="rmcard305_snmp"')
 
 
 def test_build_metric_labels_escapes_prometheus_values(
@@ -33,9 +31,7 @@ def test_build_metric_labels_escapes_prometheus_values(
     )
     monkeypatch.setattr(metrics, "CONFIG", config)
 
-    assert metrics.build_metric_labels() == (
-        r'ups="rack \"A\"\nUPS",source="card\\primary"'
-    )
+    assert metrics.build_metric_labels() == (r'ups="rack \"A\"\nUPS",source="card\\primary"')
 
 
 def test_add_metric_appends_metadata_and_value() -> None:
@@ -48,15 +44,9 @@ def test_add_metric_appends_metadata_and_value() -> None:
     )
 
     assert lines == [
-        (
-            "# HELP cyberpower_battery_charge_percent "
-            "Battery charge percentage."
-        ),
+        ("# HELP cyberpower_battery_charge_percent Battery charge percentage."),
         "# TYPE cyberpower_battery_charge_percent gauge",
-        (
-            "cyberpower_battery_charge_percent"
-            '{ups="PR3000RT2U",source="rmcard205_snmp"} 87'
-        ),
+        ('cyberpower_battery_charge_percent{ups="PR3000RT2U",source="rmcard205_snmp"} 87'),
     ]
 
 
@@ -82,9 +72,7 @@ def test_add_metric_supports_custom_labels() -> None:
         labels='ups="test-ups"',
     )
 
-    assert lines[-1] == (
-        'cyberpower_battery_charge_percent{ups="test-ups"} 92'
-    )
+    assert lines[-1] == ('cyberpower_battery_charge_percent{ups="test-ups"} 92')
 
 
 def test_build_metrics_reports_failed_scrape(
@@ -106,18 +94,25 @@ def test_build_metrics_reports_failed_scrape(
 
     output = metrics.build_metrics()
 
+    assert ('cyberpower_scrape_success{ups="PR3000RT2U",source="rmcard205_snmp"} 0') in output
+
+    assert ('cyberpower_scrape_complete{ups="PR3000RT2U",source="rmcard205_snmp"} 0') in output
+
     assert (
-        'cyberpower_scrape_success'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 0'
+        "cyberpower_scrape_values_expected"
+        f'{{ups="PR3000RT2U",source="rmcard205_snmp"}} {len(metrics.OIDS)}'
     ) in output
 
     assert (
-        'cyberpower_scrape_duration_seconds'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 2.346'
+        'cyberpower_scrape_values_returned{ups="PR3000RT2U",source="rmcard205_snmp"} 0'
     ) in output
 
     assert (
-        'cyberpower_scrape_error_info'
+        'cyberpower_scrape_duration_seconds{ups="PR3000RT2U",source="rmcard205_snmp"} 2.346'
+    ) in output
+
+    assert (
+        "cyberpower_scrape_error_info"
         '{ups="PR3000RT2U",source="rmcard205_snmp",'
         'error="Timeout: \\"no response\\"\\nsecond line"} 1'
     ) in output
@@ -152,65 +147,88 @@ def test_build_metrics_uses_configured_labels(
 
     output = metrics.build_metrics()
 
-    assert (
-        'cyberpower_battery_status'
-        '{ups="server-room-ups",source="rmcard305_snmp"} 2'
-    ) in output
+    assert ('cyberpower_battery_status{ups="server-room-ups",source="rmcard305_snmp"} 2') in output
 
 
-def test_build_metrics_renders_returned_values(
+def test_build_metrics_reports_partial_scrape(
     monkeypatch,
 ) -> None:
-    def fake_run_snmpget() -> tuple[int, dict[str, str], str, float]:
-        return (
-            0,
-            {
-                "battery_status": "INTEGER: 2",
-                "charge_percent": "INTEGER: 97",
-                "voltage_tenths": "INTEGER: 542",
-                "runtime": "Timeticks: (59700) 0:09:57.00",
-                "last_replace_date": "NULL",
-            },
-            "",
-            0.125,
-        )
+    returned_values = {
+        "battery_status": "INTEGER: 2",
+        "charge_percent": "INTEGER: 97",
+        "voltage_tenths": "INTEGER: 542",
+        "runtime": "Timeticks: (59700) 0:09:57.00",
+        "last_replace_date": "NULL",
+    }
 
-    monkeypatch.setattr(
-        metrics,
-        "run_snmpget",
-        fake_run_snmpget,
-    )
+    def fake_run_snmpget() -> tuple[int, dict[str, str], str, float]:
+        return (0, returned_values, "", 0.125)
+
+    monkeypatch.setattr(metrics, "run_snmpget", fake_run_snmpget)
 
     output = metrics.build_metrics()
 
+    assert ('cyberpower_scrape_success{ups="PR3000RT2U",source="rmcard205_snmp"} 1') in output
+
+    assert ('cyberpower_scrape_complete{ups="PR3000RT2U",source="rmcard205_snmp"} 0') in output
+
     assert (
-        'cyberpower_scrape_success'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 1'
+        "cyberpower_scrape_values_expected"
+        f'{{ups="PR3000RT2U",source="rmcard205_snmp"}} {len(metrics.OIDS)}'
     ) in output
 
     assert (
-        'cyberpower_battery_status'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 2'
+        "cyberpower_scrape_values_returned"
+        f'{{ups="PR3000RT2U",source="rmcard205_snmp"}} {len(returned_values)}'
+    ) in output
+
+    assert ('cyberpower_battery_status{ups="PR3000RT2U",source="rmcard205_snmp"} 2') in output
+
+    assert (
+        'cyberpower_battery_charge_percent{ups="PR3000RT2U",source="rmcard205_snmp"} 97'
     ) in output
 
     assert (
-        'cyberpower_battery_charge_percent'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 97'
+        'cyberpower_battery_voltage_volts{ups="PR3000RT2U",source="rmcard205_snmp"} 54.2'
     ) in output
 
     assert (
-        'cyberpower_battery_voltage_volts'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 54.2'
+        'cyberpower_battery_runtime_seconds{ups="PR3000RT2U",source="rmcard205_snmp"} 597.0'
     ) in output
 
     assert (
-        'cyberpower_battery_runtime_seconds'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 597.0'
+        'cyberpower_battery_last_replace_date_present{ups="PR3000RT2U",source="rmcard205_snmp"} 0'
+    ) in output
+
+    assert "cyberpower_scrape_error_info" not in output
+    assert output.endswith("\n")
+
+
+def test_build_metrics_reports_complete_scrape(
+    monkeypatch,
+) -> None:
+    returned_values = {name: "NULL" for name in metrics.OIDS.values()}
+    returned_values["battery_status"] = "INTEGER: 2"
+
+    def fake_run_snmpget() -> tuple[int, dict[str, str], str, float]:
+        return (0, returned_values, "", 0.125)
+
+    monkeypatch.setattr(metrics, "run_snmpget", fake_run_snmpget)
+
+    output = metrics.build_metrics()
+
+    assert ('cyberpower_scrape_success{ups="PR3000RT2U",source="rmcard205_snmp"} 1') in output
+
+    assert ('cyberpower_scrape_complete{ups="PR3000RT2U",source="rmcard205_snmp"} 1') in output
+
+    assert (
+        "cyberpower_scrape_values_expected"
+        f'{{ups="PR3000RT2U",source="rmcard205_snmp"}} {len(metrics.OIDS)}'
     ) in output
 
     assert (
-        'cyberpower_battery_last_replace_date_present'
-        '{ups="PR3000RT2U",source="rmcard205_snmp"} 0'
+        "cyberpower_scrape_values_returned"
+        f'{{ups="PR3000RT2U",source="rmcard205_snmp"}} {len(metrics.OIDS)}'
     ) in output
 
     assert "cyberpower_scrape_error_info" not in output

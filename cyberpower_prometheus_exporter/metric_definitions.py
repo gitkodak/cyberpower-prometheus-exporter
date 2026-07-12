@@ -27,6 +27,21 @@ METRIC_DEFINITIONS = (
         category="Exporter",
     ),
     MetricDefinition(
+        name="cyberpower_scrape_complete",
+        help="Whether the CyberPower SNMP scrape returned all expected OID values.",
+        category="Exporter",
+    ),
+    MetricDefinition(
+        name="cyberpower_scrape_values_expected",
+        help="Number of CyberPower OID values expected from each SNMP scrape.",
+        category="Exporter",
+    ),
+    MetricDefinition(
+        name="cyberpower_scrape_values_returned",
+        help="Number of CyberPower OID values returned by the SNMP scrape.",
+        category="Exporter",
+    ),
+    MetricDefinition(
         name="cyberpower_scrape_duration_seconds",
         help="CyberPower SNMP scrape duration in seconds.",
         unit="seconds",

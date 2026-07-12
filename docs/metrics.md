@@ -56,6 +56,9 @@ All metrics include these labels unless otherwise noted:
 
 | Metric | Type | Unit | Description |
 |---|---|---|---|
+| `cyberpower_scrape_complete` | `gauge` | — | Whether the CyberPower SNMP scrape returned all expected OID values. |
 | `cyberpower_scrape_duration_seconds` | `gauge` | seconds | CyberPower SNMP scrape duration in seconds. |
 | `cyberpower_scrape_error_info` | `gauge` | — | CyberPower SNMP scrape error information. |
 | `cyberpower_scrape_success` | `gauge` | — | Whether the CyberPower SNMP scrape returned values. |
+| `cyberpower_scrape_values_expected` | `gauge` | — | Number of CyberPower OID values expected from each SNMP scrape. |
+| `cyberpower_scrape_values_returned` | `gauge` | — | Number of CyberPower OID values returned by the SNMP scrape. |

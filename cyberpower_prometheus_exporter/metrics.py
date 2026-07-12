@@ -21,7 +21,7 @@ from cyberpower_prometheus_exporter.parsing import (
     string_value,
     timeticks_seconds,
 )
-from cyberpower_prometheus_exporter.snmp import run_snmpget
+from cyberpower_prometheus_exporter.snmp import OIDS, run_snmpget
 
 
 def build_metric_labels() -> str:
@@ -82,15 +82,37 @@ def build_metrics() -> str:
     lines: list[str] = []
     labels = build_metric_labels()
 
-    # A scrape is successful when at least one configured value was decoded.
-    # Partial device responses can still contain useful metrics even when the
-    # underlying command reports a nonzero return code.
-    success = 1 if values else 0
+    expected_values = len(OIDS)
+    returned_values = len(values)
+
+    # Preserve the original success contract: any decoded value makes the
+    # scrape useful. Separate completeness metrics expose partial responses
+    # without silently changing existing dashboards or alert expressions.
+    success = int(bool(values))
+    complete = int(returned_values == expected_values)
 
     add_metric(
         lines,
         "cyberpower_scrape_success",
         success,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_scrape_complete",
+        complete,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_scrape_values_expected",
+        expected_values,
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_scrape_values_returned",
+        returned_values,
     )
 
     add_metric(
@@ -258,9 +280,7 @@ def build_metrics() -> str:
                 )
 
                 if replacement_due_datetime is not None:
-                    seconds_until_due = (
-                        replacement_due_datetime - now
-                    ).total_seconds()
+                    seconds_until_due = (replacement_due_datetime - now).total_seconds()
 
                     days_until_due = seconds_until_due / 86400.0
                     days_overdue = max(0.0, -days_until_due)
