@@ -4,6 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    pull_policy: build
     restart: unless-stopped
     environment:
       UPS_IP: "${UPS_IP:-192.168.0.111}"
