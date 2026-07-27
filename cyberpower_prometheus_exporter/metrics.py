@@ -145,6 +145,8 @@ def build_metrics() -> str:
     nominal_voltage = int_value(values.get("nominal_voltage"))
     battery_life_raw = int_value(values.get("battery_life_raw"))
     last_replace_date = string_value(values.get("last_replace_date"))
+    self_test_result = int_value(values.get("self_test_result"))
+    self_test_date = string_value(values.get("self_test_date"))
 
     add_metric(
         lines,
@@ -199,6 +201,29 @@ def build_metrics() -> str:
         lines,
         "cyberpower_battery_needs_replacing",
         None if replace_indicator is None else int(replace_indicator == 2),
+    )
+
+    add_metric(
+        lines,
+        "cyberpower_battery_self_test_result",
+        self_test_result,
+    )
+
+    # 4 means the card has no recent test to report, which is neither a pass
+    # nor a failure, so it is omitted rather than counted as a failed test.
+    add_metric(
+        lines,
+        "cyberpower_battery_self_test_passed",
+        None if self_test_result is None or self_test_result == 4 else int(self_test_result == 1),
+    )
+
+    # The card uses the same date format here as for the replacement date.
+    self_test_datetime = parse_replacement_date(self_test_date)
+
+    add_metric(
+        lines,
+        "cyberpower_battery_self_test_timestamp_seconds",
+        None if self_test_datetime is None else self_test_datetime.timestamp(),
     )
 
     add_metric(

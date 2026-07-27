@@ -113,6 +113,29 @@ METRIC_DEFINITIONS = (
         category="Battery replacement",
     ),
     MetricDefinition(
+        name="cyberpower_battery_self_test_result",
+        help=(
+            "Raw CyberPower battery self-test result. 1 is a passed test and 4 "
+            "is no recent test; both were observed directly. Other values exist "
+            "in the firmware but have not been seen, so they are not mapped."
+        ),
+        category="Battery self-test",
+    ),
+    MetricDefinition(
+        name="cyberpower_battery_self_test_passed",
+        help=(
+            "Whether the last battery self-test passed. Absent when the card "
+            "reports no recent test rather than a pass or a failure."
+        ),
+        category="Battery self-test",
+    ),
+    MetricDefinition(
+        name="cyberpower_battery_self_test_timestamp_seconds",
+        help="Date of the last battery self-test as a Unix timestamp in seconds.",
+        unit="Unix seconds",
+        category="Battery self-test",
+    ),
+    MetricDefinition(
         name="cyberpower_battery_nominal_voltage_volts",
         help="Nominal battery voltage in volts.",
         unit="volts",

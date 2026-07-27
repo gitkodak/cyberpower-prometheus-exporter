@@ -32,6 +32,11 @@ OIDS = {
     ".1.3.6.1.4.1.3808.1.1.1.2.2.5.0": "replace_indicator",
     ".1.3.6.1.4.1.3808.1.1.1.2.2.8.0": "nominal_voltage",
     ".1.3.6.1.4.1.3808.1.1.1.2.2.9.0": "battery_life_raw",
+    # Battery self-test. Both OIDs were confirmed empirically on 2026-07-27 by
+    # running a manual test and diffing an SNMP walk: the result moved 4 -> 1
+    # and the date changed from NULL to "07/27/2026".
+    ".1.3.6.1.4.1.3808.1.1.1.7.2.3.0": "self_test_result",
+    ".1.3.6.1.4.1.3808.1.1.1.7.2.4.0": "self_test_date",
 }
 
 

@@ -295,3 +295,38 @@ def test_replacement_recommendation_omitted_when_nothing_is_known(
     output = _scrape_with(monkeypatch)
 
     assert "cyberpower_battery_replacement_recommended" not in output
+
+
+def test_self_test_metrics_reported_after_a_passed_test(
+    monkeypatch,
+) -> None:
+    output = _scrape_with(
+        monkeypatch,
+        self_test_result="INTEGER: 1",
+        self_test_date='STRING: "07/27/2026"',
+    )
+
+    assert f"cyberpower_battery_self_test_result{LABELS} 1" in output
+    assert f"cyberpower_battery_self_test_passed{LABELS} 1" in output
+    # 2026-07-27T00:00:00Z
+    assert f"cyberpower_battery_self_test_timestamp_seconds{LABELS} 1785110400" in output
+
+
+def test_self_test_passed_omitted_when_no_recent_test(
+    monkeypatch,
+) -> None:
+    # 4 means the card has no recent test to report. That is not a failure, so
+    # the pass/fail metric must be absent rather than 0.
+    output = _scrape_with(monkeypatch, self_test_result="INTEGER: 4")
+
+    assert f"cyberpower_battery_self_test_result{LABELS} 4" in output
+    assert "cyberpower_battery_self_test_passed" not in output
+    assert "cyberpower_battery_self_test_timestamp_seconds" not in output
+
+
+def test_self_test_passed_is_zero_for_an_observed_failure(
+    monkeypatch,
+) -> None:
+    output = _scrape_with(monkeypatch, self_test_result="INTEGER: 2")
+
+    assert f"cyberpower_battery_self_test_passed{LABELS} 0" in output

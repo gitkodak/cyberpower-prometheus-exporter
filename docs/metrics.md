@@ -35,6 +35,14 @@ All metrics include these labels unless otherwise noted:
 | `cyberpower_battery_replacement_due_timestamp_seconds` | `gauge` | Unix seconds | Recommended battery replacement due date as a Unix timestamp in seconds. |
 | `cyberpower_battery_replacement_recommended` | `gauge` | — | Whether the battery should be replaced for any reason: the UPS reports it needs replacing, or it is past its recommended replacement date. Covers both failure modes in a single value. |
 
+## Battery self-test
+
+| Metric | Type | Unit | Description |
+|---|---|---|---|
+| `cyberpower_battery_self_test_passed` | `gauge` | — | Whether the last battery self-test passed. Absent when the card reports no recent test rather than a pass or a failure. |
+| `cyberpower_battery_self_test_result` | `gauge` | — | Raw CyberPower battery self-test result. 1 is a passed test and 4 is no recent test; both were observed directly. Other values exist in the firmware but have not been seen, so they are not mapped. |
+| `cyberpower_battery_self_test_timestamp_seconds` | `gauge` | Unix seconds | Date of the last battery self-test as a Unix timestamp in seconds. |
+
 ## Battery status
 
 | Metric | Type | Unit | Description |
