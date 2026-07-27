@@ -104,6 +104,15 @@ METRIC_DEFINITIONS = (
         category="Battery replacement",
     ),
     MetricDefinition(
+        name="cyberpower_battery_replacement_recommended",
+        help=(
+            "Whether the battery should be replaced for any reason: the UPS "
+            "reports it needs replacing, or it is past its recommended "
+            "replacement date. Covers both failure modes in a single value."
+        ),
+        category="Battery replacement",
+    ),
+    MetricDefinition(
         name="cyberpower_battery_nominal_voltage_volts",
         help="Nominal battery voltage in volts.",
         unit="volts",

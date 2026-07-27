@@ -222,6 +222,10 @@ def build_metrics() -> str:
         int(bool(last_replace_date)),
     )
 
+    # Stays None unless a usable replacement date yields a due date, so the
+    # combined recommendation below can tell "not overdue" from "unknown".
+    replacement_overdue = None
+
     if last_replace_date:
         safe_date = escape_label_value(last_replace_date)
         metric_name = "cyberpower_battery_last_replace_date_info"
@@ -284,6 +288,7 @@ def build_metrics() -> str:
 
                     days_until_due = seconds_until_due / 86400.0
                     days_overdue = max(0.0, -days_until_due)
+                    replacement_overdue = days_until_due <= 0.0
 
                     # This value is intentionally approximate for display and
                     # alerting; the due timestamp above remains exact.
@@ -312,6 +317,23 @@ def build_metrics() -> str:
                         "cyberpower_battery_months_remaining",
                         f"{months_remaining:.1f}",
                     )
+
+    # Either signal is sufficient on its own. The UPS's own verdict comes from
+    # its battery test and ignores age entirely, while the due date is purely
+    # calendar arithmetic and ignores measured health, so a battery can fail
+    # one check while passing the other.
+    needs_replacing = None if replace_indicator is None else replace_indicator == 2
+
+    if needs_replacing is None and replacement_overdue is None:
+        replacement_recommended = None
+    else:
+        replacement_recommended = int(bool(needs_replacing) or bool(replacement_overdue))
+
+    add_metric(
+        lines,
+        "cyberpower_battery_replacement_recommended",
+        replacement_recommended,
+    )
 
     # A final newline follows Prometheus text exposition conventions and makes
     # command-line inspection easier to read.

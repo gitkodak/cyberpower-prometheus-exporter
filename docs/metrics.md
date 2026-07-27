@@ -33,6 +33,7 @@ All metrics include these labels unless otherwise noted:
 | `cyberpower_battery_recommended_age_months` | `gauge` | months | CyberPower recommended battery replacement age in months. |
 | `cyberpower_battery_replace_indicator` | `gauge` | — | Raw CyberPower replace-battery indicator: 1 OK, 2 replace battery. |
 | `cyberpower_battery_replacement_due_timestamp_seconds` | `gauge` | Unix seconds | Recommended battery replacement due date as a Unix timestamp in seconds. |
+| `cyberpower_battery_replacement_recommended` | `gauge` | — | Whether the battery should be replaced for any reason: the UPS reports it needs replacing, or it is past its recommended replacement date. Covers both failure modes in a single value. |
 
 ## Battery status
 

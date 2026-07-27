@@ -233,3 +233,65 @@ def test_build_metrics_reports_complete_scrape(
 
     assert "cyberpower_scrape_error_info" not in output
     assert output.endswith("\n")
+
+
+def _scrape_with(monkeypatch, **overrides: str) -> str:
+    """Build metrics from a fully-NULL scrape with selected fields set."""
+    returned_values = {name: "NULL" for name in metrics.OIDS.values()}
+    returned_values.update(overrides)
+
+    def fake_run_snmpget() -> tuple[int, dict[str, str], str, float]:
+        return (0, returned_values, "", 0.125)
+
+    monkeypatch.setattr(metrics, "run_snmpget", fake_run_snmpget)
+    return metrics.build_metrics()
+
+
+LABELS = '{ups="PR3000RT2U",source="rmcard205_snmp"}'
+
+
+def test_replacement_recommended_when_ups_reports_replace(
+    monkeypatch,
+) -> None:
+    # No usable date, so the UPS's own verdict is the only signal.
+    output = _scrape_with(monkeypatch, replace_indicator="INTEGER: 2")
+
+    assert f"cyberpower_battery_replacement_recommended{LABELS} 1" in output
+
+
+def test_replacement_recommended_when_past_due_despite_healthy_indicator(
+    monkeypatch,
+) -> None:
+    # The UPS is satisfied with the battery, but it aged out years ago. The
+    # indicator alone would miss this entirely.
+    output = _scrape_with(
+        monkeypatch,
+        replace_indicator="INTEGER: 1",
+        last_replace_date='STRING: "01/01/2015"',
+        recommended_age_months="INTEGER: 42",
+    )
+
+    assert f"cyberpower_battery_replacement_recommended{LABELS} 1" in output
+    assert f"cyberpower_battery_needs_replacing{LABELS} 0" in output
+
+
+def test_replacement_not_recommended_when_healthy_and_within_life(
+    monkeypatch,
+) -> None:
+    output = _scrape_with(
+        monkeypatch,
+        replace_indicator="INTEGER: 1",
+        last_replace_date='STRING: "01/01/2200"',
+        recommended_age_months="INTEGER: 42",
+    )
+
+    assert f"cyberpower_battery_replacement_recommended{LABELS} 0" in output
+
+
+def test_replacement_recommendation_omitted_when_nothing_is_known(
+    monkeypatch,
+) -> None:
+    # Neither signal available: emit nothing rather than a misleading 0.
+    output = _scrape_with(monkeypatch)
+
+    assert "cyberpower_battery_replacement_recommended" not in output
