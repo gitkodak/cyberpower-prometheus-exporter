@@ -308,8 +308,8 @@ def test_self_test_metrics_reported_after_a_passed_test(
 
     assert f"cyberpower_battery_self_test_result{LABELS} 1" in output
     assert f"cyberpower_battery_self_test_passed{LABELS} 1" in output
-    # 2026-07-27T00:00:00Z
-    assert f"cyberpower_battery_self_test_timestamp_seconds{LABELS} 1785110400" in output
+    # 2026-07-27T12:00:00Z - dates are anchored at noon UTC, see dates.py
+    assert f"cyberpower_battery_self_test_timestamp_seconds{LABELS} 1785153600" in output
 
 
 def test_self_test_passed_omitted_when_no_recent_test(

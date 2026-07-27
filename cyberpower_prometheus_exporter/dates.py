@@ -9,11 +9,16 @@ from datetime import UTC, datetime
 
 
 def parse_replacement_date(date_text: str | None) -> datetime | None:
-    """Return a UTC datetime for a supported replacement-date string.
+    """Return a UTC datetime for a supported card-reported date string.
 
     The UPS reports a date without a time or timezone, so a successful parse is
-    represented as midnight UTC. ``None`` is returned for missing, malformed,
-    or impossible dates.
+    anchored at **noon** UTC rather than midnight. Midnight would render as the
+    previous calendar day for any consumer west of UTC - a dashboard in US
+    Central showed 07/27 as 07/26 - whereas noon keeps the calendar date intact
+    for every offset from UTC-11 to UTC+12, and is unaffected by DST.
+
+    The anchor is arbitrary either way, since the card supplies no time. ``None``
+    is returned for missing, malformed, or impossible dates.
     """
 
     if not date_text:
@@ -33,7 +38,7 @@ def parse_replacement_date(date_text: str | None) -> datetime | None:
             return datetime.strptime(
                 date_text,
                 date_format,
-            ).replace(tzinfo=UTC)
+            ).replace(hour=12, tzinfo=UTC)
         except ValueError:
             # Try the next supported format. ValueError also covers dates such
             # as February 30 that match a format but cannot exist.

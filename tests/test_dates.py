@@ -13,10 +13,10 @@ from cyberpower_prometheus_exporter.dates import (
 @pytest.mark.parametrize(
     ("date_text", "expected"),
     [
-        ("05/26/2022", datetime(2022, 5, 26, tzinfo=UTC)),
-        ("05-26-2022", datetime(2022, 5, 26, tzinfo=UTC)),
-        ("2022-05-26", datetime(2022, 5, 26, tzinfo=UTC)),
-        ("2022/05/26", datetime(2022, 5, 26, tzinfo=UTC)),
+        ("05/26/2022", datetime(2022, 5, 26, 12, tzinfo=UTC)),
+        ("05-26-2022", datetime(2022, 5, 26, 12, tzinfo=UTC)),
+        ("2022-05-26", datetime(2022, 5, 26, 12, tzinfo=UTC)),
+        ("2022/05/26", datetime(2022, 5, 26, 12, tzinfo=UTC)),
     ],
 )
 def test_parse_replacement_date_accepts_supported_formats(
@@ -129,3 +129,18 @@ def test_add_calendar_months_returns_none_when_months_is_none() -> None:
     original = datetime(2024, 6, 15, tzinfo=UTC)
 
     assert add_calendar_months(original, None) is None
+
+
+def test_parse_replacement_date_anchors_at_noon_utc() -> None:
+    """Guard the timezone fix.
+
+    The card reports a date with no time. Anchoring at midnight UTC made
+    consumers west of UTC render the previous calendar day, so the anchor is
+    deliberately noon. Changing it back would silently shift every displayed
+    date by a day for US viewers.
+    """
+
+    parsed = parse_replacement_date("07/27/2026")
+
+    assert parsed == datetime(2026, 7, 27, 12, tzinfo=UTC)
+    assert parsed.hour == 12
